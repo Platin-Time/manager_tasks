@@ -1,14 +1,17 @@
 package main
 
 import (
+	"context"
 	"log"
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
 	"prod/internal/database"
 	"prod/internal/handlers"
 	"prod/internal/middleware"
 	"prod/internal/service"
+	"syscall"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -49,17 +52,40 @@ func main() {
 	mux.HandleFunc("/register", handler.Register)
 	mux.HandleFunc("/login", handler.Login)
 	mux.HandleFunc("/task/update/{id}", handler.UpdateTask)
+	mux.HandleFunc("/task/delete/{id}", handler.DaleteTask)
+	mux.HandleFunc("/task/create", handler.CreateTask)
+	mux.HandleFunc("/task/all", handler.GetAllTask)
 
 
 	loggedMux := middleware.LoggerMiddleware(middleware.AuthMiddleware(mux))
-	// loggedMux := middleware.LoggerMiddleware(mux)
 
-	slog.Info("Server started")
+	srv := &http.Server{
+        Addr:         "0.0.0.0:4000",
+        Handler:      loggedMux,
+        ReadTimeout:  10 * time.Second,
+        WriteTimeout: 10 * time.Second,
+    }
 
-	err = http.ListenAndServe("0.0.0.0:4000", loggedMux); if err != nil{
-		panic(err)
-	}
+	go func() {
+        log.Println("server starting on 4000")
+        if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+            log.Fatalf("server error: %v", err)
+        }
+    }()
 
+	quit := make(chan os.Signal, 1)
+    signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+    <-quit
 
+    log.Println("shutting down server...")
+
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+
+    if err := srv.Shutdown(ctx); err != nil {
+        log.Fatalf("server forced to shutdown: %v", err)
+    }
+
+    log.Println("server stopped")
 
 }

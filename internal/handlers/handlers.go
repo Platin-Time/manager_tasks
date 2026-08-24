@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"prod/internal/models"
 	"prod/internal/service"
@@ -112,7 +113,7 @@ func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request){
 		return
 	}
 
-	ResponseJson(w, http.StatusOK, model)
+	ResponseJson(w, http.StatusCreated, model)
 }
 
 
@@ -134,23 +135,50 @@ func (h *Handler) GetAllTask(w http.ResponseWriter, r *http.Request){
 }
 
 func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request){
-	if r.Method != http.MethodPost{
+	if r.Method != http.MethodPut{
 		ResponseError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 	ctxUser := r.Context().Value("data").(*models.AppClaims)
 	id := r.PathValue("id")
 	user_id := ctxUser.UserID
-	stat := models.TaskStatUp{}
-	err := json.NewDecoder(r.Body).Decode(&stat)
+	req := models.Taskreq{}
+	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil{
 		ResponseError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	task, err := h.Store.UpdateTask(r.Context(), user_id, id, string(stat.Status))
+	num, err := strconv.Atoi(id)
+	if err != nil{
+		ResponseError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	task, err := h.Store.UpdateTask(r.Context(), user_id, num, string(req.Status), req.Title,string(req.Description))
 	if err != nil{
 		ResponseError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	ResponseJson(w, http.StatusOK, task)
+}
+
+
+func (h *Handler) DaleteTask(w http.ResponseWriter, r *http.Request){
+	if r.Method != http.MethodDelete{
+		ResponseError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	ctxUser := r.Context().Value("data").(*models.AppClaims)
+	id := r.PathValue("id")
+	user_id := ctxUser.UserID
+	num, err := strconv.Atoi(id)
+	if err != nil{
+		ResponseError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	err = h.Store.DeleteTask(r.Context(), user_id, num)
+	if err != nil{
+		ResponseError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	ResponseJson(w, http.StatusNoContent, map[string]string{"message":"Deleted"})
 }

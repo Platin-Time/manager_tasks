@@ -50,6 +50,7 @@ type TaskListe struct {
 type Taskreq struct{
 	Title 		string 		`json:"title" db:"title"`
 	Description Stat 		`json:"description" db:"description"`
+	Status		Stat 		`json:"status" db:"status"`
 }
 
 type TaskStatUp struct{
