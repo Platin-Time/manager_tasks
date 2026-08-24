@@ -1,0 +1,29 @@
+version: "3.8"
+
+services:
+  app:
+    build: .
+    ports:
+      - "1234:1234"
+    environment:
+      # Передаем строку подключения напрямую через Docker Compose
+      - DB_URL=postgres://postgres:${DB_PASSWORD}@192.168.0.187:5431/usertask?sslmode=disable
+    depends_on:
+      - usertask
+    restart: always
+
+  usertask:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=usertask
+    ports:
+      - "5431:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    restart: always
+
+volumes:
+  pgdata:
